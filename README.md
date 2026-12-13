@@ -5,12 +5,8 @@
 
 You will take a small set of linear genome sequences, build them into a single
 pangenome graph, inspect the graph's structure directly (nodes, edges, and the
-"bubbles" where haplotypes disagree), and visualize the result with **sequenceTubeMap**.
+"bubbles" where haplotypes disagree), map a small sample to it, and visualize the result with **sequenceTubeMap**.
 
-This is **construction only**. We are not aligning short reads, calling genotypes,
-or producing a VCF against a designated reference. The variants you'll see are simply
-the graph's own topology — places where the input haplotypes' sequences diverge and
-reconverge.
 
 **Tools used**
 | Tool | Role |
@@ -129,6 +125,28 @@ sudo apt update
 sudo apt install yarn
 ```
 
+or
+
+```bash
+# Install the required dependencies
+sudo apt install curl gnupg
+sudo mkdir -p /etc/apt/keyrings
+
+# Add the Yarn GPG key
+curl -fsSL https://dl.yarnpkg.com/debian/pubkey.gpg | \
+sudo gpg --dearmor -o /etc/apt/keyrings/yarn.gpg
+
+# Configure the Yarn repository
+echo "deb [signed-by=/etc/apt/keyrings/yarn.gpg] https://dl.yarnpkg.com/debian/ stable main" | \
+sudo tee /etc/apt/sources.list.d/yarn.list
+
+# Update and install Yarn
+
+sudo apt update
+sudo apt install yarn
+```
+
+
 ### `sequenceTubeMap`
 
 ```bash
@@ -144,11 +162,14 @@ npm install
 graph, each with a unique sequence name.
 You can go to NCBI and Install some genomes for any species. and save them in `.fa` format
 
-In this seesion, we we'll work on MTB:
-https://www.ncbi.nlm.nih.gov/datasets/genome/?taxon=1773
+In this seesion, we have a lightweight synthetic dataset designed for the practical exercises in pangenome graph construction and analysis. It contains 10 artificial reference genomes incorporating SNPs and structural variations,
+including insertions, deletions, duplications, and inversions. A corresponding BED file provides the genomic coordinates and annotations of these variants. Additionally, paired-end FASTQ files from a simulated diploid sample are provided, containing 
+homozygous and heterozygous variants, including alleles shared with the reference genomes and novel variants. The dataset is intentionally small to enable graph construction, visualisation using Sequence Tube Map, and read mapping with vg Giraffe on 
+standard laptops with limited computational resources (8 GB RAM).
 
 
-you can download 10 references from the link, Combine them in `haplotypes.fa` file, and index them:
+you can find them inside the `datasets` directory provided with this repository.
+Start with the combined `haplotypes.fa` file, which contains 10 reference genomes to index them:
 
 ```bash
 bgzip haplotypes.fa
@@ -178,6 +199,20 @@ pggb -i haplotypes.fa.gz -n 4 -s 5000 -p 90 -t 8 -o out -M
   for comparing directly against the graph output
 - `-o` = output directory
 
+
+if you have `Command terminated by signal 4` error, just run these commands
+
+```bash
+conda deactivate
+
+conda create -n pggb072 \
+    -c conda-forge \
+    -c bioconda \
+    pggb=0.7.2
+
+conda activate pggb072
+pggb -i haplotypes.fa.gz -n 4 -s 5000 -p 90 -t 8 -o out -M
+```
 What happens under the hood:
 
 1. **wfmash** aligns every haplotype/genome against every other haplotype/genome (all-vs-all —
@@ -259,17 +294,23 @@ cd sequenceTubeMap
 mkdir -p exampleData/mygraph
 cp /path/to/graph.xg /path/to/graph.gbwt exampleData/mygraph/
 ```
-
 Edit `src/config.json` so `dataPath` points at that folder:
 Just add this section inside the `"DATA_SOURCES"` in the `src/config.json` 
 ```
 {
-      "name": "MTB pangenome",
+      "name": "myGraph",
       "tracks": [
-        {"trackFile": "exampleData/mygraph/graph.xg", "trackType": "graph"}
+        {
+            "trackFile": "exampleData/mygraph/graph.xg",
+            "trackType": "graph"
+        },
+        {
+            "trackFile": "exampleData/mygraph/graph.gbwt",
+            "trackType": "haplotype"
+        }
       ],
       "dataType": "built-in",
-      "region": "NC_000962.3:1-5000"
+      "region": "ToyGenome_01:1-30000"
     }
 ```
 
@@ -284,8 +325,30 @@ region, and render.
 https://github.com/saifeldeen-bio/Pangenome-Refgraph-workshop
 
 ---
+## Step 9 — Map samples against Pangenome Graph
+After constructing the pangenome graph, the next step is to map sequencing reads against it. In this tutorial, we will use vg giraffe to map the simulated paired-end reads from the diploid toy sample against the pangenome graph. The resulting 
+alignments will be stored in GAM (Graph Alignment/Map) format.
 
-## Step 9 — Visualizing Aligned GAM Files
+### 9.1 Convert GFA to GBZ and generate mapping indexes
+First, go to the out file to get the final GFA file produced by PGGB. We will use vg autoindex to convert the graph into GBZ format and generate the additional indexes required by Giraffe.
+
+```bash
+cd path/to/out
+vg autoindex \
+    --workflow giraffe \
+    -g haplotypes.fa.gz.bf3285f.11fba48.42e55e5.smooth.final.gfa \
+    -p haplotypes
+```
+
+This command generates the following files:
+
+`haplotypes.giraffe.gbz`: Graph in GBZ format, containing the graph and haplotype information.
+`haplotypes.dist`: Minimum distance index used during mapping.
+`haplotypes.shortread.withzip.min`: Minimizer index used to identify candidate mapping locations.
+
+
+---
+## Step 10 — Visualizing Aligned GAM Files
 
 In this section, we will visualize sequencing reads aligned to a pangenome graph using Sequence Tube Map.
 
