@@ -1,5 +1,5 @@
 # Pangenome-Refgraph-workshop
-### A hands-on tutorial: construction and visualization only
+### A hands-on tutorial: construction and visualization of genetic variations
 
 ## What this tutorial covers
 
